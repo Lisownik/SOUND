@@ -2,10 +2,10 @@
 #define RINGBUFFER_H
 #include <cstddef>
 
-class RingBuffer {
+template <typename T> class RingBuffer {
 public:
-  RingBuffer(size_t size, int fillWith) {
-    arr_ = new int[size];
+  RingBuffer(size_t size, T fillWith) {
+    arr_ = new T[size];
     for (int i = 0; i < size; i++) {
       arr_[i] = fillWith;
     }

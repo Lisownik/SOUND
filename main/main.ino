@@ -81,10 +81,10 @@ struct AnalogSensor{
 };
 
 SoundState parseData(double value){
-    if (value < 75){
+    if (value < 60){
       return SoundState::GOOD;
     }
-    else if (value < 100){
+    else if (value < 80){
       return SoundState::MEDIUM;
     }
     return SoundState::BAD;
@@ -143,7 +143,7 @@ LedRing redRing{0xFF0000, 2, 24};
 LedRing greenRing{0x00FF00, 2, 24};
 LedRing yellowRing{0xAFFF00, 2, 24};
 
-RingBuffer buffer{20, 50};
+RingBuffer<int> buffer{20, 50};
 
 void setup(){
   Serial.begin(9600);
@@ -172,8 +172,6 @@ void loop(){
   double dBFS = 20 * log10(loud / 8388608);
   double dB = 94 + 26 + dBFS;
 
-  if (dB - buffer.getAvg() > 10)
-    buffer.push(dB);
   buffer.push(dB);
 
 
