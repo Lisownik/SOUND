@@ -4,6 +4,7 @@
 #include <format>
 #include <cmath>
 
+#include "../lib/reset.ino"
 #include "../lib/display.ino"
 #include "../lib/ringBuffer.h"
 #include "../lib/state.ino"
@@ -167,11 +168,9 @@ int average{};
 Oled oled{};
 StateManager state{menuState::DATA, 0, &data, &average};
 
-#define rButton 14
 #define nButton 12
 #define oButton 27 
 
-Button buttonR{rButton, 300};
 Button buttonN{nButton, 300};
 Button buttonO{oButton, 300};
 
@@ -186,8 +185,9 @@ void setup(){
   if(!oled.begin())
     while (true);
 
-  oled.print("Hello World!", "From Setup Func");
+  oled.print("S.O.U.N.D", "Firmware Starting...");
 
+  delay(1000);
 }
 
 unsigned long oldTime = 0;
@@ -218,7 +218,6 @@ void loop(){
 
   if (OK)
     state.clickOk();
-
 
   double loud = calculateLoudness();
   double dBFS = 20 * log10(loud / 8388608);
