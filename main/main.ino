@@ -3,7 +3,11 @@
 #include <driver/i2s.h>
 #include <format>
 #include <cmath>
+
+#include "../lib/display.ino"
 #include "../lib/ringBuffer.h"
+#include "../lib/state.ino"
+#include "../lib/button.ino"
 
 enum class SoundState {
   BAD,
@@ -80,11 +84,11 @@ struct AnalogSensor{
   }
 };
 
-SoundState parseData(double value){
-    if (value < 60){
+SoundState parseData(Configuration config, double value){
+    if (value < config.goodRange){
       return SoundState::GOOD;
     }
-    else if (value < 80){
+    else if (value < config.mediumRange){
       return SoundState::MEDIUM;
     }
     return SoundState::BAD;
@@ -145,58 +149,105 @@ LedRing yellowRing{0xAFFF00, 2, 24};
 
 RingBuffer<int> buffer{20, 50};
 
-void setup(){
-  Serial.begin(9600);
-  Serial.println("S.O.U.N.D. Firmware Started!"); 
- 
+
+#define SDA 21
+#define SCL 22
+
+void setupI2C(){
   i2s_driver_install(I2S_PORT, &i2s_config, 0, NULL);
   i2s_set_pin(I2S_PORT, &pin_config);
   i2s_zero_dma_buffer(I2S_PORT);
-
-  redRing.lightOn();
-  delay(500);
-  yellowRing.lightOn();
-  delay(500);
-  greenRing.lightOn();
-  delay(500);
-  redRing.lightOff();
-  
 }
 
 
 
+int data{};
+int average{};
+
+Oled oled{};
+StateManager state{menuState::DATA, 0, &data, &average};
+
+#define rButton 14
+#define nButton 12
+#define oButton 27 
+
+Button buttonR{rButton, 300};
+Button buttonN{nButton, 300};
+Button buttonO{oButton, 300};
+
+
+void setup(){
+  Serial.begin(9600);
+  Wire.begin(SDA, SCL);
+  setupI2C();
+
+  Serial.println("S.O.U.N.D. Firmware Started!"); 
+
+  if(!oled.begin())
+    while (true);
+
+  oled.print("Hello World!", "From Setup Func");
+
+}
+
+unsigned long oldTime = 0;
+unsigned long deltaTime(){
+  unsigned long time = millis();
+  unsigned long delta = time - oldTime;
+  oldTime = time;
+  return delta;
+}
+
+
+SoundState lastState = SoundState::BAD;
+
 #define LOOP_DELAY 100
 
 void loop(){
+  oled.print(state.getLine1(), state.getLine2());
+
+  long delta = deltaTime();
+
+  bool clicked = buttonN.loop(delta);
+
+  if (clicked)
+    state.nextState();
+
+
+  bool OK = buttonO.loop(delta);
+
+  if (OK)
+    state.clickOk();
+
+
   double loud = calculateLoudness();
   double dBFS = 20 * log10(loud / 8388608);
   double dB = 94 + 26 + dBFS;
+
+  data = static_cast<int>(dB);
 
   buffer.push(dB);
 
 
   int avg = buffer.getAvg();
-  SoundState state = parseData(avg);
-  if(state == SoundState::BAD){
-    yellowRing.lightOff();
-    greenRing.lightOff();
+  
+  average = avg;
+
+  SoundState sound = parseData(state.getConfig(), avg);
+  if(lastState == sound){
+    
+  }
+  else if(sound == SoundState::BAD){
     redRing.lightOn();
   }
-  else if(state == SoundState::MEDIUM){
-    redRing.lightOff();
-    greenRing.lightOff();
+  else if(sound == SoundState::MEDIUM){
     yellowRing.lightOn();
   }
-  else if(state == SoundState::GOOD){
-    redRing.lightOff();
-    yellowRing.lightOff();
+  else if(sound == SoundState::GOOD){
     greenRing.lightOn();
   }
 
-  Serial.println(dB);
-  Serial.println(avg);
-  Serial.println((int)state);
-
+  lastState = sound;
 
   delay(LOOP_DELAY);
 }
